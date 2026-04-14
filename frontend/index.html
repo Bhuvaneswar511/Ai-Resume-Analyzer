@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Resume Analyzer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d0d0f;
+      --surface: #141416;
+      --card: #1a1a1e;
+      --border: #2a2a30;
+      --accent: #7c6fff;
+      --accent2: #ff6b6b;
+      --green: #4ade80;
+      --text: #e8e8f0;
+      --muted: #7070880;
+      --muted-text: #888899;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 40px 20px 80px;
+    }
+
+    /* ─── Header ─── */
+    header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(124,111,255,0.12);
+      border: 1px solid rgba(124,111,255,0.3);
+      color: var(--accent);
+      font-family: 'Syne', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 100px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 800;
+      line-height: 1.1;
+      background: linear-gradient(135deg, #fff 30%, #7c6fff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 14px;
+    }
+
+    header p {
+      color: var(--muted-text);
+      font-size: 1rem;
+      font-weight: 300;
+      max-width: 440px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    /* ─── Main Card ─── */
+    .card {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px;
+    }
+
+    .form-group {
+      margin-bottom: 24px;
+    }
+
+    label {
+      display: block;
+      font-family: 'Syne', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted-text);
+      margin-bottom: 10px;
+    }
+
+    /* ─── File Upload ─── */
+    .file-upload {
+      position: relative;
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .file-upload:hover,
+    .file-upload.has-file {
+      border-color: var(--accent);
+      background: rgba(124,111,255,0.04);
+    }
+
+    .file-upload input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-icon { font-size: 28px; margin-bottom: 8px; }
+
+    .upload-text {
+      font-size: 14px;
+      color: var(--muted-text);
+    }
+
+    .upload-text span {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .file-name {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--green);
+      font-weight: 500;
+      display: none;
+    }
+
+    /* ─── Textarea ─── */
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      line-height: 1.7;
+      padding: 16px;
+      resize: vertical;
+      min-height: 140px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea::placeholder {
+      color: #444455;
+    }
+
+    /* ─── Button ─── */
+    button.analyze-btn {
+      width: 100%;
+      padding: 16px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button.analyze-btn:hover { opacity: 0.88; }
+    button.analyze-btn:active { transform: scale(0.99); }
+
+    button.analyze-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* ─── Loading ─── */
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 32px 0;
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 14px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading p {
+      color: var(--muted-text);
+      font-size: 14px;
+    }
+
+    /* ─── Error Banner ─── */
+    .error-banner {
+      display: none;
+      background: rgba(255,107,107,0.1);
+      border: 1px solid rgba(255,107,107,0.3);
+      border-radius: 10px;
+      padding: 14px 18px;
+      color: var(--accent2);
+      font-size: 14px;
+      margin-top: 20px;
+    }
+
+    /* ─── Results ─── */
+    .results {
+      display: none;
+      margin-top: 32px;
+      border-top: 1px solid var(--border);
+      padding-top: 32px;
+    }
+
+    .results-header {
+      font-family: 'Syne', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted-text);
+      margin-bottom: 20px;
+    }
+
+    /* Score Widget */
+    .score-widget {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 24px;
+    }
+
+    .score-ring {
+      position: relative;
+      width: 70px;
+      height: 70px;
+      flex-shrink: 0;
+    }
+
+    .score-ring svg {
+      transform: rotate(-90deg);
+    }
+
+    .score-ring .track {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 5;
+    }
+
+    .score-ring .fill {
+      fill: none;
+      stroke-width: 5;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s ease;
+    }
+
+    .score-number {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .score-meta h3 {
+      font-family: 'Syne', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .score-meta p {
+      font-size: 13px;
+      color: var(--muted-text);
+    }
+
+    /* Markdown output */
+    .analysis-body {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      font-size: 14px;
+      line-height: 1.8;
+    }
+
+    .analysis-body h1,
+    .analysis-body h2,
+    .analysis-body h3 {
+      font-family: 'Syne', sans-serif;
+      color: var(--text);
+      margin: 20px 0 10px;
+    }
+
+    .analysis-body h1 { font-size: 1.2rem; }
+    .analysis-body h2 { font-size: 1.1rem; }
+    .analysis-body h3 { font-size: 1rem; }
+    .analysis-body p { margin: 10px 0; color: #ccc; }
+    .analysis-body ul { padding-left: 20px; color: #ccc; }
+    .analysis-body li { margin: 6px 0; }
+
+    .analysis-body strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Score color classes */
+    .score-high .fill  { stroke: var(--green); }
+    .score-high .score-number { color: var(--green); }
+    .score-high .score-meta h3 { color: var(--green); }
+
+    .score-mid .fill  { stroke: #facc15; }
+    .score-mid .score-number { color: #facc15; }
+    .score-mid .score-meta h3 { color: #facc15; }
+
+    .score-low .fill  { stroke: var(--accent2); }
+    .score-low .score-number { color: var(--accent2); }
+    .score-low .score-meta h3 { color: var(--accent2); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="badge">AI-Powered</div>
+  <h1>Resume Analyzer</h1>
+  <p>Upload your resume and paste a job description to get an instant AI match analysis.</p>
+</header>
+
+<div class="card">
+
+  <div class="form-group">
+    <label>Resume File</label>
+    <div class="file-upload" id="dropzone">
+      <input type="file" id="resumeInput" accept=".pdf,.docx" onchange="handleFile(this)"/>
+      <div class="upload-icon">📄</div>
+      <div class="upload-text"><span>Click to upload</span> or drag & drop</div>
+      <div class="upload-text" style="margin-top:4px; font-size:12px;">PDF or DOCX · Max 10MB</div>
+      <div class="file-name" id="fileName"></div>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>Job Description</label>
+    <textarea id="jobDesc" placeholder="Paste the full job description here…"></textarea>
+  </div>
+
+  <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">
+    Analyze Resume →
+  </button>
+
+  <div class="error-banner" id="errorBanner"></div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>Analyzing with GPT-4o-mini…</p>
+  </div>
+
+  <div class="results" id="results">
+    <div class="results-header">Analysis Results</div>
+
+    <div class="score-widget" id="scoreWidget">
+      <div class="score-ring" id="scoreRing">
+        <svg width="70" height="70" viewBox="0 0 70 70">
+          <circle class="track" cx="35" cy="35" r="30"/>
+          <circle class="fill" id="scoreArc" cx="35" cy="35" r="30"
+            stroke-dasharray="188.5" stroke-dashoffset="188.5"/>
+        </svg>
+        <div class="score-number" id="scoreNum">–</div>
+      </div>
+      <div class="score-meta">
+        <h3 id="scoreLabel">–</h3>
+        <p id="scoreHint">–</p>
+      </div>
+    </div>
+
+    <div class="analysis-body" id="analysisBody"></div>
+  </div>
+
+</div>
+
+<script>
+  function handleFile(input) {
+    const file = input.files[0];
+    const nameEl = document.getElementById('fileName');
+    const dropzone = document.getElementById('dropzone');
+    if (file) {
+      nameEl.style.display = 'block';
+      nameEl.textContent = '✓ ' + file.name;
+      dropzone.classList.add('has-file');
+    }
+  }
+
+  function showError(msg) {
+    const banner = document.getElementById('errorBanner');
+    banner.textContent = '⚠ ' + msg;
+    banner.style.display = 'block';
+  }
+
+  function clearError() {
+    document.getElementById('errorBanner').style.display = 'none';
+  }
+
+  function setScore(score) {
+    const circumference = 188.5;
+    const arc = document.getElementById('scoreArc');
+    const numEl = document.getElementById('scoreNum');
+    const labelEl = document.getElementById('scoreLabel');
+    const hintEl = document.getElementById('scoreHint');
+    const widget = document.getElementById('scoreWidget');
+
+    const offset = circumference - (score / 100) * circumference;
+    arc.style.strokeDashoffset = offset;
+    numEl.textContent = score;
+
+    widget.classList.remove('score-high', 'score-mid', 'score-low');
+    if (score >= 70) {
+      widget.classList.add('score-high');
+      labelEl.textContent = 'Strong Match';
+      hintEl.textContent = 'Your resume aligns well with this role.';
+    } else if (score >= 40) {
+      widget.classList.add('score-mid');
+      labelEl.textContent = 'Partial Match';
+      hintEl.textContent = 'Some gaps — see suggestions below.';
+    } else {
+      widget.classList.add('score-low');
+      labelEl.textContent = 'Weak Match';
+      hintEl.textContent = 'Significant gaps found. Review suggestions.';
+    }
+  }
+
+  async function analyze() {
+    clearError();
+    const fileInput = document.getElementById('resumeInput');
+    const jobDesc = document.getElementById('jobDesc').value.trim();
+    const btn = document.getElementById('analyzeBtn');
+    const loading = document.getElementById('loading');
+    const results = document.getElementById('results');
+
+    if (!fileInput.files.length) { showError('Please upload a resume file.'); return; }
+    if (!jobDesc) { showError('Please paste a job description.'); return; }
+
+    const formData = new FormData();
+    formData.append('resume', fileInput.files[0]);
+    formData.append('job_description', jobDesc);
+
+    btn.disabled = true;
+    loading.style.display = 'block';
+    results.style.display = 'none';
+
+    try {
+      const res = await fetch('http://127.0.0.1:5000/analyze', {
+        method: 'POST',
+        body: formData
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        showError(data.error || 'Server error. Please try again.');
+        return;
+      }
+
+      // Extract score
+      const scoreMatch = data.analysis.match(/\*{0,2}Match Score[:\s]*(\d+)\s*\/\s*100\*{0,2}/i)
+                      || data.analysis.match(/(\d+)\s*\/\s*100/)
+                      || data.analysis.match(/(\d+)%/);
+      const score = scoreMatch ? parseInt(scoreMatch[1]) : null;
+
+      if (score !== null && score >= 0 && score <= 100) {
+        setScore(score);
+        document.getElementById('scoreWidget').style.display = 'flex';
+      } else {
+        document.getElementById('scoreWidget').style.display = 'none';
+      }
+
+      // Render markdown
+      document.getElementById('analysisBody').innerHTML = marked.parse(data.analysis);
+
+      results.style.display = 'block';
+
+    } catch (err) {
+      showError('Could not connect to server. Make sure the Flask backend is running on port 5000.');
+    } finally {
+      btn.disabled = false;
+      loading.style.display = 'none';
+    }
+  }
+</script>
+</body>
+</html>
